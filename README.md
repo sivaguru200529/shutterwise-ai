@@ -24,7 +24,7 @@ ShutterWise AI is an AI-powered photography learning platform designed to help b
 | **Frontend Foundation** | Premium dark-themed UI, responsive navbar, footer, and modern route views. | **Completed (Phase 1)** |
 | **AI Photography Mentor** | Conversational tutor powered by Groq (`openai/gpt-oss-20b`) with 6-part troubleshooting. | **Completed (Migrated to Groq)** |
 | **Knowledge Engine** | 6 deep-dive modules (ISO, Aperture, Shutter, Triangle, Lighting, Troubleshooting) with quizzes. | **Completed (Phase 3)** |
-| **Optical EV Calculator** | Deterministic $EV_{100}$ computation, scene luminance matching, and reciprocal equivalents. | **Completed (Phase 3)** |
+| **Interactive Exposure Calculator & Visual Learning** | Deterministic $EV_{100}$, ISO-adjusted $EV$, A/B stop comparison, reciprocity equivalents, and visual photography slide integration. | **Completed (Phase 4)** |
 | **Camera Settings Guide** | Starting baseline presets for Portraits, Landscapes, Street, Night, Sports, and Indoors. | **Completed (Phase 3)** |
 | **Lesson Progress Tracking** | Client-side progress persistence tracking mastered lessons across the curriculum. | **Completed (Phase 3)** |
 
@@ -89,6 +89,9 @@ Open [http://localhost:3000](http://localhost:3000) in your web browser.
 To verify code quality, types, and build integrity:
 
 ```bash
+# Run deterministic exposure calculator unit tests (Node native test runner)
+node --experimental-strip-types --test tests/calculator.test.mjs
+
 # Type-check with TypeScript
 npx tsc --noEmit
 
@@ -122,7 +125,69 @@ npm run build
 - `/learn/exposure-triangle` — Module 4: The Exposure Triangle & Reciprocity
 - `/learn/lighting-fundamentals` — Module 5: Quality, Direction & Color Temperature
 - `/learn/photography-troubleshooting` — Module 6: 10-Point Diagnostic Troubleshooting
-- `/calculator` — Optical Exposure Value ($EV_{100}$) and Reciprocity Calculator
+- `/calculator` — Interactive Exposure Calculator ($EV_{100}$, ISO-Adjusted EV, A/B Stop Comparison & Visual Learning)
 - `/recommendations` — Filterable Camera Settings Preset Guide with Lens Recommendations
 - `/chat` — Interactive AI Mentor with intelligent conversation scrolling and retry deduplication
 - `/api/chat` — Secure serverless Groq endpoint with rate limiting and timeout guards
+
+---
+
+## 7. Phase 4 — Interactive Exposure Calculator & Visual Learning
+
+### New Features
+- **Interactive Camera Settings Controls (`src/components/calculator/CameraDialControls.tsx`):**
+  - **ISO Control:** Full-stop selector (`ISO 100` – `ISO 6400`) with synchronized range slider, gain brightness notes, noise risk explanations, and conditional visual slots.
+  - **Aperture Control:** Full-stop f-number selector (`f/1.4` – `f/22`) with physical entrance-pupil opening indicator, inverse f-number explanation, depth-of-field & bokeh breakdowns, and mapped aperture slides.
+  - **Shutter Speed Control:** 19-stop duration selector (`1/8000s` – `30 seconds`) with fast/slow step controls, motion freeze vs. motion blur guidance, and mapped freeze/long-exposure slides.
+- **Calculated EV Panel (`src/components/calculator/CalculatedEvPanel.tsx`):** Distinct readouts separating optical `EV₁₀₀` from `ISO-adjusted EV`, matched real-world scene luminance descriptions, interactive 1-click reciprocal equivalence presets, and contextual *Ask AI Mentor* handoff.
+- **Reference Baseline & Exposure Comparison (`src/components/calculator/ExposureComparisonSection.tsx`):** Save current dial settings as Reference, modify parameters, inspect exact total and per-dial stop deltas (Aperture, Shutter, ISO), restore saved baselines, or reset defaults cleanly.
+- **Underexposure / Correct Exposure / Overexposure Examples (`src/components/calculator/ExposureExamplesSection.tsx`):** Actionable recovery advice for dark, balanced, and highlight-clipped images paired with brightness comparison visuals.
+- **Learn Visually Gallery (`src/components/calculator/LearnVisuallySection.tsx`):** Filterable showcase built on the reusable `<PhotographyLearningImage />` component (`src/components/photography/PhotographyLearningImage.tsx`).
+
+### Deterministic Exposure Calculation Formulas (`src/lib/calculator.ts`)
+All optical math runs deterministically in strict TypeScript with zero LLM involvement:
+
+1. **Standard Exposure Value at ISO 100 ($EV_{100}$):**
+   $$EV_{100} = \log_2\left(\frac{N^2}{t}\right)$$
+   Where $N$ is the lens aperture f-number ($N > 0$) and $t$ is shutter duration in seconds ($t > 0$).
+
+2. **ISO-Adjusted Exposure Value (Scene Luminance EV):**
+   $$EV = EV_{100} - \log_2\left(\frac{\text{ISO}}{100}\right)$$
+
+3. **Exposure Difference in Stops (Setting 2 vs. Reference Setting 1):**
+   $$\Delta EV = \log_2\left(\left(\frac{t_2}{t_1}\right) \times \left(\frac{N_1}{N_2}\right)^2 \times \left(\frac{\text{ISO}_2}{\text{ISO}_1}\right)\right)$$
+   - Positive $\Delta EV$: brighter exposure relative to reference ($2^{\Delta EV}\times$ relative exposure light).
+   - Negative $\Delta EV$: darker exposure relative to reference.
+   - Simplified comparison assuming constant scene illumination and unchanged capture conditions.
+
+### Photography Image Assets (`public/images/photography/`)
+Server-side asset resolution (`src/lib/visual-assets.ts`) checks `public/images/photography/` for canonical filenames first and maps available PowerPoint slide assets cleanly while rendering non-breaking conditional slots for pending filenames:
+
+| Concept Slot | Canonical Filename | Currently Mapped Asset / Status |
+|---|---|---|
+| Aperture f-Stop Scale | `aperture-fstop-opening-scale.png` | `Aperture shutter (1)-6.jpg` |
+| Physical Lens Iris | `Aperture shutter (1)-5.jpg` | `Aperture shutter (1)-5.jpg` |
+| Aperture Light Volume | `Aperture shutter (1)-8.jpg` | `Aperture shutter (1)-8.jpg` |
+| Aperture Depth of Field | `aperture-depth-of-field-comparison.jpeg` | `Aperture shutter (1)-9.jpg` |
+| Aperture Exposure Stops | `aperture-exposure-stops-illustration.png` | `Aperture shutter (1)-10.jpg` |
+| Low-Light Aperture Comparison | `aperture-low-light-comparison.png` | `Aperture shutter (1)-11.jpg` |
+| Shallow vs. Deep DoF | `depth-of-field-shallow-vs-deep.png` | `Aperture shutter (1)-12.jpg` |
+| Fast Shutter Motion Freeze | `Aperture shutter (1)-18.jpg` | `Aperture shutter (1)-18.jpg` |
+| Slow Shutter Long Exposure | `Aperture shutter (1)-43.jpg` | `Aperture shutter (1)-43.jpg` |
+| Exposure Brightness Comparison | `exposure-brightness-comparison.jpeg` | `Aperture shutter (1)-66.jpg` |
+| ISO Field Trade-offs | `Aperture shutter (1)-46.jpg`, `-47.jpg` | `Aperture shutter (1)-46.jpg`, `-47.jpg` |
+| Aperture Bokeh & Daffodil DoF | `Aperture shutter (1)-17.jpg`, `-22.jpg`, `-23.jpg` | `Aperture shutter (1)-17.jpg`, `-22.jpg`, `-23.jpg` |
+| Deferred Named Assets (not shown as empty UI cards) | `iso-sensitivity-comparison.jpeg`, `iso-noise-comparison.jpeg`, `exposure-triangle-diagram.jpeg`, `standard-exposure-stops-scale.jpeg`, `aperture-reference-chart.png` | Auto-resolved if added to `public/images/photography/` |
+
+---
+
+## 8. Screenshots
+
+> Run `npm run dev` and open `http://localhost:3000/calculator` in a desktop or mobile browser to view the interactive Exposure Calculator workbench. Place captured desktop and mobile screenshots under `docs/screenshots/` to embed them below:
+
+| View | Recommended Path | Description |
+|---|---|---|
+| **Calculator Controls & Live EV** | `docs/screenshots/calculator-controls-ev.png` | Section 1–3 dials, sliders, `EV₁₀₀`, `ISO-Adjusted EV`, and Reciprocal Presets |
+| **Exposure Comparison (A/B)** | `docs/screenshots/calculator-comparison.png` | Reference baseline vs. active settings stop-difference breakdown |
+| **Brightness & Visual Learning** | `docs/screenshots/calculator-visual-learning.png` | Underexposed / Correct / Overexposed cards and *Learn Visually* gallery |
+| **Mobile Responsive View** | `docs/screenshots/calculator-mobile.png` | Stacked responsive layout at 375px viewport width |
