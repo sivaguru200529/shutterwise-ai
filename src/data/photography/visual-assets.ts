@@ -194,6 +194,21 @@ export const PHOTOGRAPHY_VISUAL_ASSETS: readonly VisualAssetDefinition[] = [
     phaseScope: "phase-4",
   },
 
+  {
+    id: "focal-length-perspective-compression",
+    category: "aperture",
+    title: "Focal Length Compression: 24mm to 300mm",
+    explanation:
+      "Stepping back and zooming in from 24mm to 300mm enlarges distant background structures relative to the foreground subject, compressing perceived depth and isolating geometry.",
+    caption: "Optical comparison across 24mm, 70mm, 135mm, and 300mm illustrating background magnification and perspective compression.",
+    altText: "Side-by-side photography slide showing portrait framing at 24mm, 70mm, 135mm, and 300mm demonstrating background compression.",
+    canonicalFilename: "Aperture shutter (1)-59.jpg",
+    fallbackSlideFilename: "Aperture shutter (1)-59.jpg",
+    intrinsicWidth: 3000,
+    intrinsicHeight: 2250,
+    pendingNote: "Focal length perspective compression slide.",
+    phaseScope: "phase-4",
+  },
   // === SHUTTER SPEED ===
   {
     id: "shutter-motion-freeze-example",

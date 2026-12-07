@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { getAllTopics } from "@/data/photography";
 import { TopicCard } from "@/components/learning/TopicCard";
 import { LearningDashboardProgress } from "@/components/learning/ProgressIndicator";
+import { Phase5CurriculumTracks } from "@/components/learning/Phase5CurriculumTracks";
 
 export const metadata = {
   title: "Photography Knowledge Hub — Master Core Optics & Settings | ShutterWise AI",
@@ -25,7 +26,7 @@ export default function LearnPage() {
       {/* Main Content Area */}
       <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
         {/* Progress Tracker Widget */}
-        <LearningDashboardProgress totalLessons={topics.length} />
+        <LearningDashboardProgress totalLessons={topics.length} totalPhase5Lessons={17} />
 
         {/* Learning Modules Grid */}
         <section aria-labelledby="modules-heading">
@@ -52,6 +53,9 @@ export default function LearnPage() {
             ))}
           </div>
         </section>
+
+        {/* Phase 5 Specialized Curriculum Tracks: Genres, Composition, Focus & Quiz */}
+        <Phase5CurriculumTracks />
 
         {/* Need Help / Ask AI Mentor Callout */}
         <section className="rounded-2xl border border-neutral-800 bg-gradient-to-r from-neutral-900 via-[#18181c] to-neutral-900 p-8 shadow-xl">

@@ -47,3 +47,34 @@ export {
   lightingModule,
   troubleshootingModule,
 };
+
+export {
+  PHOTOGRAPHY_GENRE_LESSONS,
+  getAllGenreLessons,
+  getGenreLessonBySlug,
+  getAdjacentGenres,
+} from "./genres";
+
+export {
+  PHOTOGRAPHY_COMPOSITION_LESSONS,
+  getAllCompositionLessons,
+  getCompositionLessonBySlug,
+  getAdjacentComposition,
+} from "./composition";
+
+export {
+  FOCUS_TECHNIQUE_LESSONS,
+  getAllFocusTechniques,
+  getFocusTechniqueBySlug,
+  getAdjacentFocusTechnique,
+} from "./focus";
+
+export {
+  PHASE5_QUIZ_QUESTIONS,
+  getPhase5QuizQuestions,
+} from "./quiz-phase5";
+
+export {
+  GENRE_ASSET_MANIFEST,
+  getGenreAssetBySlug,
+} from "./asset-manifest";

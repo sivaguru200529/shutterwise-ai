@@ -26,7 +26,8 @@ ShutterWise AI is an AI-powered photography learning platform designed to help b
 | **Knowledge Engine** | 6 deep-dive modules (ISO, Aperture, Shutter, Triangle, Lighting, Troubleshooting) with quizzes. | **Completed (Phase 3)** |
 | **Interactive Exposure Calculator & Visual Learning** | Deterministic $EV_{100}$, ISO-adjusted $EV$, A/B stop comparison, reciprocity equivalents, and visual photography slide integration. | **Completed (Phase 4)** |
 | **Camera Settings Guide** | Starting baseline presets for Portraits, Landscapes, Street, Night, Sports, and Indoors. | **Completed (Phase 3)** |
-| **Lesson Progress Tracking** | Client-side progress persistence tracking mastered lessons across the curriculum. | **Completed (Phase 3)** |
+| **Photography Genres, Composition & Focus** | 8 photography genre modules, 8 visual composition lessons with interactive grid overlays, 7 autofocus/depth techniques, and a 15-question image-based quiz. | **Completed (Phase 5)** |
+| **Lesson Progress & Quiz Tracking** | Client-side persistence (`localStorage`) tracking completed optical lessons, Phase 5 tracks, and best quiz scores across categories. | **Completed (Phase 3 & 5)** |
 
 ---
 
@@ -89,8 +90,8 @@ Open [http://localhost:3000](http://localhost:3000) in your web browser.
 To verify code quality, types, and build integrity:
 
 ```bash
-# Run deterministic exposure calculator unit tests (Node native test runner)
-node --experimental-strip-types --test tests/calculator.test.mjs
+# Run exposure calculator and Phase 5 curriculum/asset unit tests
+node --experimental-strip-types --test tests/calculator.test.mjs tests/phase5.test.mjs
 
 # Type-check with TypeScript
 npx tsc --noEmit
@@ -125,6 +126,12 @@ npm run build
 - `/learn/exposure-triangle` — Module 4: The Exposure Triangle & Reciprocity
 - `/learn/lighting-fundamentals` — Module 5: Quality, Direction & Color Temperature
 - `/learn/photography-troubleshooting` — Module 6: 10-Point Diagnostic Troubleshooting
+- `/learn/genres` — Phase 5 Photography Genres Hub (8 Disciplines)
+- `/learn/genres/[genre]` — Dedicated lessons for Portrait, Landscape, Street, Wildlife, Macro, Architecture, Sports & Food Photography
+- `/learn/composition` — Phase 5 Composition Principles Hub (8 Visual Rules)
+- `/learn/composition/[technique]` — Interactive Grid Overlay Lessons (Rule of Thirds, Leading Lines, Symmetry & Patterns, Natural Framing, Negative Space, Golden Ratio, Depth Layering, Visual Balance)
+- `/learn/focus` — Focus Modes, Tracking & Background Separation Explorer (`AF-S`, `AF-C`, `MF`, Area Modes, Eye Tracking, DOF & Separation)
+- `/learn/quiz` — Interactive 15-Question Image & Scenario Photography Quiz with Score Breakdown
 - `/calculator` — Interactive Exposure Calculator ($EV_{100}$, ISO-Adjusted EV, A/B Stop Comparison & Visual Learning)
 - `/recommendations` — Filterable Camera Settings Preset Guide with Lens Recommendations
 - `/chat` — Interactive AI Mentor with intelligent conversation scrolling and retry deduplication
@@ -181,7 +188,21 @@ Server-side asset resolution (`src/lib/visual-assets.ts`) checks `public/images/
 
 ---
 
-## 8. Screenshots
+## 8. Phase 5 — Photography Genres, Composition & Focus Learning
+
+### New Learning Modules & Components
+- **Photography Genres (`src/data/photography/genres.ts`, `src/components/learning/GenreLessonView.tsx`):** Eight complete discipline lessons covering definitions, defining characteristics, environment-responsive camera baselines (avoiding single hardcoded presets), gear/lighting/composition strategy, common mistakes + fixes, field exercises, and contextual `/chat?prompt=...` deep links.
+- **Visual Composition (`src/data/photography/composition.ts`, `src/components/learning/CompositionLessonView.tsx`):** Eight composition techniques paired with authentic photographs and interactive toggleable SVG overlays (`rule-of-thirds`, `golden-ratio`, `leading-lines`, `symmetry`) inside `SafePhotographyImage` (`src/components/photography/SafePhotographyImage.tsx`).
+- **Focus & Camera Techniques (`src/data/photography/focus.ts`, `src/components/learning/FocusGuideView.tsx`):** Interactive tab spotlight and side-by-side matrix comparing Single Autofocus (`AF-S`), Continuous Autofocus (`AF-C`), Manual Focus (`MF`), AF Area selection, Subject/Eye Tracking, Depth of Field geometry, and Background Separation.
+- **Interactive Photography Quiz (`src/data/photography/quiz-phase5.ts`, `src/components/learning/InteractivePhotographyQuiz.tsx`):** 15-question filterable assessment featuring visual genre/composition image identification, immediate feedback, optical explanations, topic breakdowns, missed-question review, and retry flows.
+- **Learning Progress & Quiz Scores (`src/lib/progress.ts`, `src/components/learning/ProgressIndicator.tsx`, `src/components/learning/Phase5CurriculumTracks.tsx`):** Extends `localStorage` tracking across Core Optics (`6`), Genres (`8`), Composition (`8`), Focus (`1`), and best quiz scores cleanly without backend infrastructure.
+
+### Genre Photography Assets & Attribution
+All genre visual assets are stored locally under `public/images/photography/genres/` with fallback support (`onError` -> deck optical reference slide) and complete licensing records in [`docs/ASSET-ATTRIBUTION.md`](docs/ASSET-ATTRIBUTION.md) and [`src/data/photography/asset-manifest.ts`](src/data/photography/asset-manifest.ts).
+
+---
+
+## 9. Screenshots & Browser Testing Notes
 
 > Run `npm run dev` and open `http://localhost:3000/calculator` in a desktop or mobile browser to view the interactive Exposure Calculator workbench. Place captured desktop and mobile screenshots under `docs/screenshots/` to embed them below:
 
