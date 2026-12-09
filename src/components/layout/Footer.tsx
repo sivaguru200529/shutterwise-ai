@@ -66,7 +66,12 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/calculator" className="hover:text-amber-400 transition-colors">
-                  Exposure & EV Calculator
+                  Exposure &amp; EV Calculator
+                </Link>
+              </li>
+              <li>
+                <Link href="/explore" className="hover:text-amber-400 transition-colors">
+                  Explore This Photograph
                 </Link>
               </li>
               <li>

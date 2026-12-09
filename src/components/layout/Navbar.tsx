@@ -15,6 +15,7 @@ const navItems: NavItem[] = [
   { name: "Learn", href: "/learn" },
   { name: "Chat", href: "/chat", badge: "AI" },
   { name: "Calculator", href: "/calculator" },
+  { name: "Explore Photo", href: "/explore" },
   { name: "Camera Settings", href: "/recommendations" },
 ];
 

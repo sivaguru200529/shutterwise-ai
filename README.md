@@ -28,6 +28,7 @@ ShutterWise AI is an AI-powered photography learning platform designed to help b
 | **Camera Settings Guide** | Starting baseline presets for Portraits, Landscapes, Street, Night, Sports, and Indoors. | **Completed (Phase 3)** |
 | **Photography Genres, Composition & Focus** | 8 photography genre modules, 8 visual composition lessons with interactive grid overlays, 7 autofocus/depth techniques, and a 15-question image-based quiz. | **Completed (Phase 5)** |
 | **Lighting Mastery** | 9 interactive lighting learning modules, 2D studio setup simulator, Kelvin slider lab, modifier comparisons, 8 practical challenges, and an 18-question quiz. | **Completed (Phase 6)** |
+| **Explore This Photograph** | Browser-local EXIF & pixel telemetry workbench + optional single-request 6-category Groq Vision exploration (`POST /api/explore-photo`). | **Completed (Milestones 1–5)** |
 | **Lesson Progress & Quiz Tracking** | Client-side persistence (`localStorage`) tracking completed optical lessons, Phase 5 tracks, Phase 6 (`9` learning modules + `8` challenges), separate quiz score records, and cumulative quiz attempts cleanly. | **Completed (Phases 3–6)** |
 
 ---
@@ -38,7 +39,8 @@ ShutterWise AI is an AI-powered photography learning platform designed to help b
 - **Library:** [React](https://react.js.org/) 19
 - **Language:** [TypeScript](https://www.typescriptlang.org/) 5 (Strict mode)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/) v4 (`@tailwindcss/postcss`)
-- **AI Engine:** [Groq SDK](https://www.npmjs.com/package/groq-sdk) (`openai/gpt-oss-20b`)
+- **AI Engine:** [Groq SDK](https://www.npmjs.com/package/groq-sdk) (`openai/gpt-oss-20b` for AI Mentor chat, `qwen/qwen3.8-27b` for Explore This Photograph vision)
+- **EXIF Metadata:** [`exifr`](https://www.npmjs.com/package/exifr) (client-side sanitized extraction)
 - **Code Quality:** [ESLint](https://eslint.org/) 9 with `eslint-config-next`
 - **Hosting / Runtime:** [Vercel](https://vercel.com/) Hobby Serverless (`maxDuration: 60`)
 
@@ -71,7 +73,12 @@ Inside `.env.local`:
 # Obtain your free API key from Groq Console: https://console.groq.com/keys
 GROQ_API_KEY=your_actual_groq_api_key_here
 GROQ_MODEL=openai/gpt-oss-20b
+GROQ_VISION_MODEL=qwen/qwen3.8-27b
 ```
+
+- `GROQ_API_KEY`: Server-side Groq credential (never exposed to browser code or `NEXT_PUBLIC_`).
+- `GROQ_MODEL`: Chat model for the AI Photography Mentor (`POST /api/chat`).
+- `GROQ_VISION_MODEL`: Vision model for Explore This Photograph (`POST /api/explore-photo`). Must be configured explicitly (no silent fallback).
 
 > **Note:** Never commit `.env.local` or expose `GROQ_API_KEY` to client-side code.
 
@@ -91,8 +98,8 @@ Open [http://localhost:3000](http://localhost:3000) in your web browser.
 To verify code quality, types, and build integrity:
 
 ```bash
-# Run exposure calculator, Phase 5, and Phase 6 unit tests
-node --experimental-strip-types --test tests/calculator.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs
+# Run exposure calculator, Phase 5, Phase 6, and Explore unit/integration tests
+node --experimental-strip-types --test tests/calculator.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs tests/explore.test.mjs tests/explore-vision.test.mjs tests/explore-client.test.mjs
 
 # Type-check with TypeScript
 npx tsc --noEmit
@@ -146,9 +153,11 @@ npm run build
 - `/learn/lighting/challenges` — 8 Persistent Practical Lighting Challenges with Checklists
 - `/learn/lighting/quiz` — Interactive 18-Question Lighting Quiz across 9 Categories
 - `/calculator` — Interactive Exposure Calculator ($EV_{100}$, ISO-Adjusted EV, A/B Stop Comparison & Visual Learning)
+- `/explore` — Explore This Photograph Workbench (Browser-Local EXIF & Histogram Telemetry + Consolidated 6-Category Vision Exploration)
 - `/recommendations` — Filterable Camera Settings Preset Guide with Lens Recommendations
 - `/chat` — Interactive AI Mentor with intelligent conversation scrolling and retry deduplication
 - `/api/chat` — Secure serverless Groq endpoint with rate limiting and timeout guards
+- `/api/explore-photo` — Node.js consolidated vision exploration endpoint (`POST`, 2 MB payload limit, `maxRetries: 0`)
 
 ---
 
@@ -232,7 +241,28 @@ All genre visual assets are stored locally under `public/images/photography/genr
 
 ---
 
-## 10. Screenshots & Browser Testing Notes
+## 10. Explore This Photograph
+
+> Detailed technical specs, schema definitions, error tables, and manual browser QA checklist live in [`docs/EXPLORE_THIS_PHOTOGRAPH.md`](docs/EXPLORE_THIS_PHOTOGRAPH.md).
+
+### Feature Overview & Six Exploration Categories
+Users upload a JPEG, JPG, PNG, or WebP photograph (up to 20 MB) to inspect sanitized EXIF tags, interactive RGB & Rec.709 luminance histograms, tonal zone splits, and an edge-contrast heuristic locally inside their browser. After reviewing a prominent privacy disclosure and clicking **Analyse Photograph**, the backend runs **one consolidated Groq Vision request** (`POST /api/explore-photo`) returning neutral, non-judgmental educational insights across six cached tabs:
+
+1. **Exposure & Light**
+2. **Camera Science**
+3. **Composition**
+4. **Lighting**
+5. **Colour & Tone**
+6. **Photography Concepts**
+
+### Architecture & API Highlights (`POST /api/explore-photo`)
+- **Browser Processing (`src/lib/image-*.ts`, `src/lib/exif.ts`):** Validates binary magic bytes and real pixel decoding, strips GPS/serial/owner/MakerNote metadata, computes deterministic 8-bit sRGB pixel measurements on a 640 px sample canvas, and builds a separate metadata-stripped JPEG (`<= 1280 px`, `< 1 MB` target) held strictly in RAM.
+- **Backend Endpoint (`src/app/api/explore-photo/route.ts`, `src/lib/explore-*.ts`):** Enforces Node.js runtime (`maxDuration = 60`), `2 MB` max body size, `application/json`, `data:image/jpeg;base64,...` SOI verification, per-IP rate limiting (`5 req / 10 min`), concurrent duplicate locks (`409`), 5-min TTL response cache, `maxRetries: 0`, 35s timeout, `Cache-Control: no-store`, and strict 6-category JSON validation before responding.
+- **Privacy & Known Limitations:** No original files or base64 blobs are stored in `localStorage` or persisted/logged on servers. Clicking **Analyse Photograph** transmits the resized EXIF-stripped JPEG copy to Groq under Groq's applicable policies. RAW/HEIC images are unsupported, missing EXIF shows `"Not available"`, pixel metrics describe decoded 8-bit sRGB images rather than raw sensor values, and live `qwen/qwen3.8-27b` inference remains unexecuted across Milestones 1–5 (verified using mocked provider responses).
+
+---
+
+## 11. Screenshots & Browser Testing Notes
 
 > Run `npm run dev` and open `http://localhost:3000/calculator` in a desktop or mobile browser to view the interactive Exposure Calculator workbench. Place captured desktop and mobile screenshots under `docs/screenshots/` to embed them below:
 
