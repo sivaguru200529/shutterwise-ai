@@ -9,12 +9,14 @@ import { ChatMessage, ChatRequestBody, ChatResponseBody, ChatErrorResponse } fro
 import { loadStoredChatHistory, saveChatHistory, clearStoredChatHistory } from "@/lib/storage";
 
 const suggestedQuestions = [
-  "What is ISO and when should I increase it?",
-  "Explain aperture and how it affects depth of field.",
-  "What is shutter speed and how do I prevent motion blur?",
+  "How can I improve the lighting in my portrait?",
+  "Which lighting setup should I use for food photography?",
+  "How do I avoid harsh shadows?",
+  "Explain Rembrandt lighting.",
+  "How can I use window light effectively?",
+  "Which modifier should I use for soft lighting?",
   "Explain the exposure triangle and reciprocity.",
-  "Why are my indoor photos coming out blurry or yellow?",
-  "What are good starting settings for a sunset portrait?",
+  "Why does exceeding Flash Sync Speed cause a black bar?",
 ];
 
 function generateMessageId(prefix: "user" | "assistant"): string {

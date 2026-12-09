@@ -29,3 +29,27 @@ Extracted photography deck slides (`3000×2250`, 4:3 aspect ratio) reused inside
 - `Aperture shutter (1)-47.jpg` (Rolling hills deep landscape perspective)
 - `Aperture shutter (1)-59.jpg` (`24mm`–`300mm` focal length perspective & background compression)
 - `Aperture shutter (1)-60.jpg` & `Aperture shutter (1)-63.jpg` (`28mm` vs. `210mm` repeating trellis geometry & background compression)
+
+---
+
+## Phase 6 — Lighting Mastery Visual Assets (`public/images/photography/lighting/`)
+
+Generated via the project `image-generator` fallback (original non-imitative 3:2 photorealistic teaching assets with zero text/watermarks) after third-party Wikimedia/Unsplash endpoints returned rate-limit/HTML restrictions during automated collection. Every generation prompt is recorded below alongside reused local assets.
+
+| Local Filename | Lighting Concept | Source Platform | Prompt Summary (Exact Pedagogical Scope) | License Information | Resolution |
+|---|---|---|---|---|---|
+| `backlighting-silhouette.jpg` | Backlighting & Sunset Silhouette | ShutterWise AI Original (`image-generator`) | 3:2 landscape photorealistic photograph of a person in profile on an open hillside overlooking a warm sunset orange-gold sky horizon, exposed for highlights to form a crisp silhouette with warm hair/shoulder rim glow, no text. | Original Project Asset (Educational Use in ShutterWise AI) | `1264×848` |
+| `butterfly-lighting.jpg` | Butterfly (Paramount) Portrait Lighting | ShutterWise AI Original (`image-generator`) | 3:2 straight-on beauty studio portrait on neutral charcoal gray illuminated by centered overhead key lighting at ~45°, casting symmetrical cheekbone highlights and a crisp small butterfly shadow underneath the nose, no text. | Original Project Asset (Educational Use in ShutterWise AI) | `1264×848` |
+| `loop-lighting.jpg` | Loop / Gentle Off-Axis Portrait Lighting | ShutterWise AI Original (`image-generator`) | 3:2 studio portrait against dark charcoal backdrop with key light ~35° off camera axis producing soft gradual facial wrapping and subtle nose-side shadow depth, no text. | Original Project Asset (Educational Use in ShutterWise AI) | `1264×848` |
+| `window-portrait-lighting.jpg` | Natural Window Portrait Lighting | ShutterWise AI Original (`image-generator`) | 3:2 photorealistic indoor portrait seated at ~45° beside a sheer-curtained side window casting diffused daylight across the near cheek with soft atmospheric falloff toward the shaded side, no text. | Original Project Asset (Educational Use in ShutterWise AI) | `1264×848` |
+| `softbox-studio-setup.jpg` | Softbox & Studio Lighting Setup | ShutterWise AI Original (`image-generator`) | 3:2 behind-the-scenes studio view showing a stand-mounted illuminated octagonal softbox positioned 45° off camera toward a seated subject before a charcoal backdrop with foreground tripod camera, no text. | Original Project Asset (Educational Use in ShutterWise AI) | `1264×848` |
+| `reflector-fill-setup.jpg` | Reflector Bounce Fill Setup | ShutterWise AI Original (`image-generator`) | 3:2 behind-the-scenes outdoor overcast shade shoot showing a photographer shooting while an assistant tilts a collapsible silver-white 5-in-1 reflector upward to lift chin and eye shadows, no text. | Original Project Asset (Educational Use in ShutterWise AI) | `1264×848` |
+
+### Phase 6 Cross-Phase Visual Reuse & Original SVG Diagrams
+- **Golden Hour Photography:** `/images/photography/genres/portrait-photography.jpg` and `/images/photography/genres/landscape-photography.jpg`
+- **Blue Hour Architecture & Ambient Light Contrast:** `/images/photography/genres/architecture-photography.jpg`
+- **Hard Sunlight Crosswalk Shadows:** `/images/photography/genres/street-photography.jpg`
+- **Soft Side Window Light (Food Photography):** `/images/photography/genres/food-photography.jpg`
+- **Side Directional Sunlight:** `/images/photography/genres/wildlife-photography.jpg`
+- **Low-Light Night Aperture & Long-Exposure Studies:** `/images/photography/Aperture shutter (1)-11.jpg` & `/images/photography/Aperture shutter (1)-43.jpg`
+- **Lighting Direction, One-Light, Three-Point & Simulator Diagrams:** Original inline vector SVGs rendered via `src/components/lighting/LightingDiagramSvg.tsx`.

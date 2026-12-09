@@ -218,4 +218,5 @@ export interface QuizScoreRecord {
   total: number;
   percentage: number;
   completedAt: number;
+  attempts?: number;
 }

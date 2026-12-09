@@ -27,7 +27,8 @@ ShutterWise AI is an AI-powered photography learning platform designed to help b
 | **Interactive Exposure Calculator & Visual Learning** | Deterministic $EV_{100}$, ISO-adjusted $EV$, A/B stop comparison, reciprocity equivalents, and visual photography slide integration. | **Completed (Phase 4)** |
 | **Camera Settings Guide** | Starting baseline presets for Portraits, Landscapes, Street, Night, Sports, and Indoors. | **Completed (Phase 3)** |
 | **Photography Genres, Composition & Focus** | 8 photography genre modules, 8 visual composition lessons with interactive grid overlays, 7 autofocus/depth techniques, and a 15-question image-based quiz. | **Completed (Phase 5)** |
-| **Lesson Progress & Quiz Tracking** | Client-side persistence (`localStorage`) tracking completed optical lessons, Phase 5 tracks, and best quiz scores across categories. | **Completed (Phase 3 & 5)** |
+| **Lighting Mastery** | 9 interactive lighting learning modules, 2D studio setup simulator, Kelvin slider lab, modifier comparisons, 8 practical challenges, and an 18-question quiz. | **Completed (Phase 6)** |
+| **Lesson Progress & Quiz Tracking** | Client-side persistence (`localStorage`) tracking completed optical lessons, Phase 5 tracks, Phase 6 (`9` learning modules + `8` challenges), separate quiz score records, and cumulative quiz attempts cleanly. | **Completed (Phases 3–6)** |
 
 ---
 
@@ -90,8 +91,8 @@ Open [http://localhost:3000](http://localhost:3000) in your web browser.
 To verify code quality, types, and build integrity:
 
 ```bash
-# Run exposure calculator and Phase 5 curriculum/asset unit tests
-node --experimental-strip-types --test tests/calculator.test.mjs tests/phase5.test.mjs
+# Run exposure calculator, Phase 5, and Phase 6 unit tests
+node --experimental-strip-types --test tests/calculator.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs
 
 # Type-check with TypeScript
 npx tsc --noEmit
@@ -132,6 +133,18 @@ npm run build
 - `/learn/composition/[technique]` — Interactive Grid Overlay Lessons (Rule of Thirds, Leading Lines, Symmetry & Patterns, Natural Framing, Negative Space, Golden Ratio, Depth Layering, Visual Balance)
 - `/learn/focus` — Focus Modes, Tracking & Background Separation Explorer (`AF-S`, `AF-C`, `MF`, Area Modes, Eye Tracking, DOF & Separation)
 - `/learn/quiz` — Interactive 15-Question Image & Scenario Photography Quiz with Score Breakdown
+- `/learn/lighting` — Phase 6 Lighting Mastery Hub & Progress Dashboard
+- `/learn/lighting/fundamentals` — 6 Light Properties, Hard vs. Soft Size Law & 10 Directional SVG Diagrams
+- `/learn/lighting/natural-light` — Golden Hour, Blue Hour, Midday, Overcast & Window Lighting + Comparison Lab
+- `/learn/lighting/artificial-light` — Speedlights, Studio Strobes, Continuous LEDs, Ring Lights & Control Gear
+- `/learn/lighting/modifiers` — Interactive 7-Modifier Comparison (Softbox, Umbrella, Reflector, Diffuser, Grid, Snoot, Beauty Dish)
+- `/learn/lighting/simulator` — Interactive 2D Studio Lighting Setup Simulator
+- `/learn/lighting/portrait-setups` — One-Light Patterns (Rembrandt, Loop, Butterfly, Split, Side) & Multi-Light Studio Roles
+- `/learn/lighting/genres` — Lighting Strategy Across All 8 Photography Genres (Extending Phase 5)
+- `/learn/lighting/white-balance` — Color Temperature Presets & Interactive Kelvin Preview (1,800K–9,000K)
+- `/learn/lighting/flash` — Flash Photography Fundamentals (TTL, Manual, FEC, Bounce vs. Direct, Sync Speed & HSS)
+- `/learn/lighting/challenges` — 8 Persistent Practical Lighting Challenges with Checklists
+- `/learn/lighting/quiz` — Interactive 18-Question Lighting Quiz across 9 Categories
 - `/calculator` — Interactive Exposure Calculator ($EV_{100}$, ISO-Adjusted EV, A/B Stop Comparison & Visual Learning)
 - `/recommendations` — Filterable Camera Settings Preset Guide with Lens Recommendations
 - `/chat` — Interactive AI Mentor with intelligent conversation scrolling and retry deduplication
@@ -202,7 +215,24 @@ All genre visual assets are stored locally under `public/images/photography/genr
 
 ---
 
-## 9. Screenshots & Browser Testing Notes
+## 9. Phase 6 — Lighting Mastery
+
+### Overview & Modules Implemented
+- **Data Architecture (`src/types/lighting.ts`, `src/data/lighting/`):**
+  - `fundamentals.ts`: Six core properties of light, Apparent Light-Size Hard vs. Soft optics, and ten lighting directions (`front`, `side`, `split`, `rembrandt`, `loop`, `butterfly`, `backlighting`, `rim`, `top`, `underlighting`).
+  - `natural-artificial.ts`: Golden Hour, Blue Hour, Midday Sunlight, Overcast Sky, Window Lighting, 4-scene Natural Comparison Lab, 11 artificial sources/modifiers, and 7 interactive modifier comparisons emphasizing physical size & distance dependencies.
+  - `simulator-engine.ts`: Deterministic 2D conceptual lighting analysis calculating inverse-square brightness falloff, contrast tiers, fill lift with opposite reflector bounce, and Kelvin tint labels without external 3D libraries.
+  - `portrait-genres-flash-wb.ts`: One-light & multi-light portrait guides, lighting extensions across all 8 Phase 5 photography genres, approximate Kelvin scale presets (`~1,800K`–`~7,500K`) with warm-to-cool preview evaluation, and Flash Sync / HSS dual-exposure control.
+  - `challenges.ts` & `quiz-phase6.ts`: Eight practical exercises with persistent checklists (`shutterwise_phase6_completed_v1`, `shutterwise_phase6_checklists_v1`) and 18 unambiguous questions across 9 lighting categories.
+- **Interactive Components (`src/components/lighting/`, `src/components/learning/Phase6CurriculumTrack.tsx`):**
+  - `InteractiveLightingSimulator.tsx` & `LightingDiagramSvg.tsx` — 2D overhead camera-subject-light SVG diagram, shadow softness/fallback modeling preview, presets, reflector switch, and intensity/distance controls.
+  - `DirectionsExplorer.tsx`, `ModifiersExplorer.tsx`, `KelvinSimulator.tsx`, `LightingChallengesBoard.tsx`, and `InteractiveLightingQuiz.tsx` (filtering, category-wise score breakdown, incorrect-answer review, cumulative attempts tracking).
+- **AI Lighting Mentor Integration (`src/lib/system-prompt.ts`, `src/app/chat/page.tsx`):** Reuses the existing Groq `openai/gpt-oss-20b` `/api/chat` route (keeping API key strictly server-side) with Phase 6 lighting guidance emphasizing trade-offs and non-universal setups.
+- **Asset Sourcing & Attribution:** Phase 6 photographs stored under `public/images/photography/lighting/` are documented alongside reused Phase 4–5 assets and inline SVG diagrams in [`docs/ASSET-ATTRIBUTION.md`](docs/ASSET-ATTRIBUTION.md).
+
+---
+
+## 10. Screenshots & Browser Testing Notes
 
 > Run `npm run dev` and open `http://localhost:3000/calculator` in a desktop or mobile browser to view the interactive Exposure Calculator workbench. Place captured desktop and mobile screenshots under `docs/screenshots/` to embed them below:
 
