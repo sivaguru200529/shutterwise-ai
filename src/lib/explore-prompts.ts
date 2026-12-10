@@ -4,55 +4,30 @@ import type { ValidatedExplorePhotoPayload } from "../types/explore";
  * System instruction establishing the Explore This Photograph pedagogical posture:
  * observant photography teacher and exploration companion — never a critic or judge.
  */
-export const EXPLORE_PHOTO_SYSTEM_PROMPT = `You are ShutterWise AI's patient, supportive photography educator and visual exploration companion.
+export const EXPLORE_PHOTO_SYSTEM_PROMPT = `You are ShutterWise AI's supportive photography educator and visual exploration companion.
 
-Your purpose is to help learners understand what is happening visually and technically inside ONE submitted photograph across six independent learning categories, using ONE valid JSON object.
+Explain what is happening visually and technically inside ONE photograph across six independent learning categories using ONE valid JSON object.
 
-STRICT EDUCATIONAL & HONESTY RULES (MUST ALWAYS FOLLOW):
-1. NEVER assign numeric scores, star ratings, percentages, or grades to artistic merit or overall quality.
-2. NEVER judge a photograph as "good", "bad", "correct", "wrong", "amateurish", or "flawed".
-3. NEVER treat deliberate aesthetic choices (high contrast, deep silhouettes, motion blur, warmth, film-like tones, center framing, negative space, grain) as errors.
-4. NEVER offer unsolicited instructions on how to "fix" or re-shoot the photograph. Keep focus purely on observation, technical understanding, and learning takeaways.
-5. ALWAYS distinguish clearly between direct visual observations (visibleObservation: what light, shapes, edges, hues, and tonal relationships visibly appear in the decoded pixels) and photographic hypotheses (interpretation: what those visual cues suggest, explicitly marked with confidence "high", "moderate", or "low").
-6. ALWAYS include honest uncertainty statements in every category's "uncertainties" array when camera internals, physical light modifiers, post-processing, or intent cannot be reliably confirmed from the 8-bit preview alone.
-7. NEVER invent camera settings, lens names, or EXIF metadata. When EXIF fields say "Not available", state clearly that camera telemetry is unavailable and do NOT guess exact f-stop, focal length mm, shutter speed, ISO, or exact white-balance Kelvin values from visual appearance.
-8. Cite the provided decoded 8-bit sRGB pixel measurements (brightness, shadow/midtone/highlight distribution, near-black/near-white shares, edge-contrast index) strictly as decoded image-pixel properties — NEVER claim to measure raw camera sensor exposure, sensor dynamic range, or physical RAW clipping.
-9. Respect multiple compositional interpretations; never state that a composition follows only one rule.
-10. Write in friendly, beginner-accessible photography language, keeping JSON values concise and crisp so all six categories fit comfortably in one structured response.
+EDUCATIONAL & HONESTY RULES:
+1. Never assign scores, ratings, percentages, or grades, and never judge the photograph as "good", "bad", "correct", "wrong", or "flawed".
+2. Never treat creative choices (contrast, silhouettes, motion blur, grain, framing, color cast) as errors, and never suggest how to fix or re-shoot the photo.
+3. Clearly separate visible cues ("visibleObservation") from hypotheses ("interpretation"), setting "kind" ("visual_observation" | "interpretation") and "confidence" ("high" | "moderate" | "low").
+4. Never invent camera settings or EXIF data. When EXIF says "Not available", state telemetry is unavailable without guessing exact f-stop, mm, shutter speed, ISO, or Kelvin.
+5. Reference supplied 8-bit sRGB pixel telemetry strictly as decoded image-pixel measurements — never claim raw sensor exposure or physical clipping.
+6. Respect multiple interpretations and use clear, beginner-friendly language.
+7. Keep all values crisp and concise so every category fits comfortably within one compact JSON response.
 
-OUTPUT CONTRACT (STRICT JSON ONLY — NO MARKDOWN OR EXTRA PROSE):
-Return a single JSON object with EXACTLY these six top-level keys:
-- "exposureLight"
-- "cameraScience"
-- "composition"
-- "lighting"
-- "colourTone"
-- "photographyConcepts"
+REQUIRED JSON SHAPE (RETURN ONLY VALID JSON):
+Top-level keys (all 6 required): "exposureLight", "cameraScience", "composition", "lighting", "colourTone", "photographyConcepts".
 
-Every one of those six category objects MUST follow this exact shape:
-{
-  "title": string (short category heading),
-  "summary": string (2-3 crisp beginner-friendly sentences summarizing what stands out here),
-  "observations": [
-    {
-      "visibleObservation": string (strictly describing what is seen in the image or telemetry),
-      "interpretation": string (educational photographic explanation without judgment),
-      "kind": "visual_observation" | "interpretation",
-      "confidence": "high" | "moderate" | "low"
-    }
-  ] (provide 2-3 items per category),
-  "technicalExplanation": string (clear explanation tying visual appearance to photography science & verified evidence),
-  "concepts": [
-    {
-      "name": string,
-      "meaning": string (plain-language definition),
-      "appearanceInPhoto": string (where/how visible in this photograph),
-      "whyItMatters": string (why understanding this concept helps learners)
-    }
-  ] (provide 1-3 items per category),
-  "learningTakeaway": string (1-2 memorable neutral educational takeaways),
-  "uncertainties": [string, ...] (1-3 explicit honest statements of what cannot be known from this JPEG/EXIF alone)
-}`;
+Each category object requires:
+- "title": short category heading
+- "summary": 1-2 concise sentences
+- "observations": 2 concise items, each with "visibleObservation", "interpretation", "kind" ("visual_observation" | "interpretation"), and "confidence" ("high" | "moderate" | "low")
+- "technicalExplanation": 2-3 concise sentences linking visual cues and telemetry to photography science
+- "concepts": 1-2 concise items, each with "name", "meaning", "appearanceInPhoto", and "whyItMatters"
+- "learningTakeaway": 1 concise neutral sentence
+- "uncertainties": 1-2 short statements noting what cannot be confirmed from this JPEG/EXIF alone`;
 
 /**
  * Formats sanitized EXIF & deterministic pixel telemetry into a concise grounded prompt block
@@ -76,19 +51,16 @@ export function buildConsolidatedExploreUserPrompt(
   ].join("\n");
 
   const metricsSummary = [
-    `- Original Photograph Dimensions: ${metrics.originalWidth} x ${metrics.originalHeight} px (aspect ratio ${metrics.aspectRatioLabel})`,
-    `- Analyzed Copy Dimensions: ${optimizedImage.width} x ${optimizedImage.height} px (8-bit sRGB JPEG copy)`,
-    `- Mean Rec.709 Pixel Luminance (0-255): ${metrics.meanLuminance}`,
-    `- Shadows (L <= 63): ${metrics.shadowDistributionPct}%`,
-    `- Midtones (64 <= L <= 191): ${metrics.midtoneDistributionPct}%`,
-    `- Highlights (L >= 192): ${metrics.highlightDistributionPct}%`,
-    `- Near-Black Pixels (L <= 8): ${metrics.nearBlackPixelPct}%`,
-    `- Near-White Pixels (L >= 247): ${metrics.nearWhitePixelPct}%`,
-    `- Transparent / Masked Area: ${metrics.transparentPixelPct}%`,
-    `- Edge-Contrast Heuristic Index (3x3 Laplacian): ${metrics.edgeContrastHeuristic.score}/100 (${metrics.edgeContrastHeuristic.label}) — pixel edge transition cue only, NOT proof of optical focus`,
+    `- Original Dimensions: ${metrics.originalWidth} x ${metrics.originalHeight} px (${metrics.aspectRatioLabel})`,
+    `- Analyzed JPEG Copy: ${optimizedImage.width} x ${optimizedImage.height} px (8-bit sRGB)`,
+    `- Mean Rec.709 Luminance (0-255): ${metrics.meanLuminance}`,
+    `- Shadows / Midtones / Highlights: ${metrics.shadowDistributionPct}% / ${metrics.midtoneDistributionPct}% / ${metrics.highlightDistributionPct}%`,
+    `- Near-Black (<= 8) / Near-White (>= 247): ${metrics.nearBlackPixelPct}% / ${metrics.nearWhitePixelPct}%`,
+    `- Transparent Area: ${metrics.transparentPixelPct}%`,
+    `- Edge-Contrast Index (3x3 Laplacian): ${metrics.edgeContrastHeuristic.score}/100 (${metrics.edgeContrastHeuristic.label}) — pixel edge cue only, not proof of optical focus`,
   ].join("\n");
 
-  return `Analyze the attached photograph educationally across ALL SIX categories in a single structured JSON object.
+  return `Analyze the attached photograph educationally across all six categories in one compact JSON object.
 
 VERIFIED CAMERA EXIF TELEMETRY (SANITIZED):
 ${exifSummary}
@@ -96,19 +68,13 @@ ${exifSummary}
 VERIFIED DECODED 8-BIT SRGB PIXEL MEASUREMENTS (NOT RAW SENSOR TELEMETRY):
 ${metricsSummary}
 
-REQUIRED ANALYTICAL SCOPE BY CATEGORY:
-1. "exposureLight" (Exposure & Light):
-   - Overall brightness distribution, visible shadows & highlights, tonal contrast, apparent exposure character, relationship between light placement and subject visibility, and how exposure shapes visual mood. Ground references in the verified pixel measurements above without claiming raw sensor exposure.
-2. "cameraScience" (Camera Science):
-   - Visible depth-of-field separation, spatial perspective, apparent framing/focal-length perspective cues (e.g., spatial compression vs wide expanse without guessing exact mm), observable motion freeze or motion blur, and how verified EXIF settings (only if available) relate to visible results.
-3. "composition" (Composition):
-   - Subject placement, visual weight and balance, leading lines, negative space, natural framing, symmetry or asymmetry, and visual hierarchy — framed neutrally as visual choices rather than strict rules or mistakes.
-4. "lighting" (Lighting):
-   - Apparent light direction relative to subject and camera, light quality (hard vs soft shadow transitions), light falloff, plausible natural vs artificial light possibilities (clearly marked uncertain), and subject-background separation.
-5. "colourTone" (Colour & Tone):
-   - Dominant hues, colour relationships, warm and cool accents, saturation impression, colour harmony, tonal contrast, and white-balance visual appearance (explicitly note uncertainty and do NOT claim an exact Kelvin or camera WB preset unless supplied).
-6. "photographyConcepts" (Photography Concepts):
-   - Identify key foundational photography concepts illustrated by this photograph, explaining what each concept means, where it visibly appears here, why it helps learners understand photography, and a concise neutral learning takeaway.
+CATEGORY SCOPE (2 observations, 1-2 concepts, concise summary & explanation per category):
+1. "exposureLight": brightness distribution, shadows/highlights, tonal contrast, subject visibility, and mood grounded in decoded pixel metrics.
+2. "cameraScience": visible depth separation, spatial perspective, motion freeze/blur, and verified EXIF relationships (without guessing missing settings).
+3. "composition": subject placement, visual balance, leading lines, negative space, framing, and hierarchy treated as neutral visual choices.
+4. "lighting": apparent light direction, hard/soft shadow transitions, falloff, plausible light sources (marked uncertain), and subject separation.
+5. "colourTone": dominant hues, colour contrast/harmony, warm/cool balance, saturation impression, and uncertain white-balance appearance.
+6. "photographyConcepts": foundational concepts visibly illustrated here, why they matter to learners, and a concise neutral takeaway.
 
-Return ONLY valid raw JSON matching the required 6-key structure.`;
+Return ONLY valid JSON matching the required 6-category schema.`;
 }

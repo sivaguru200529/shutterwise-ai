@@ -9,6 +9,7 @@ import {
   buildConsolidatedExploreUserPrompt,
 } from "./explore-prompts";
 import {
+  EXPLORE_PHOTO_RESPONSE_FORMAT,
   ExploreAiResponseValidationError,
   parseAndValidateExploreVisionResponse,
 } from "./explore-schema";
@@ -17,18 +18,57 @@ import {
 export const EXPLORE_VISION_TIMEOUT_MS = 35_000;
 
 /** Max completion tokens bounding all six structured categories cleanly */
-export const EXPLORE_VISION_MAX_COMPLETION_TOKENS = 2600;
+export const EXPLORE_VISION_MAX_COMPLETION_TOKENS = 4096;
 
 /** Publicly documented disclosure returned cleanly with every server-processed analysis */
 export const EXPLORE_PRIVACY_DISCLOSURE =
   "Only your locally resized, EXIF-stripped JPEG copy and non-identifying tonal telemetry were sent transiently to Groq for this single educational analysis. Photographs are not persisted on ShutterWise AI servers.";
 
+export type ExploreReasoningEffort =
+  | "none"
+  | "default"
+  | "low"
+  | "medium"
+  | "high"
+  | null;
+
 export interface VisionCompletionCreateParams {
   model: string;
   messages: Groq.Chat.ChatCompletionMessageParam[];
-  response_format: { type: "json_object" };
+  response_format: {
+    type: "json_schema";
+    json_schema: {
+      name: string;
+      description?: string;
+      schema?: Record<string, unknown>;
+      strict?: boolean | null;
+    };
+  };
+  reasoning_effort?: ExploreReasoningEffort;
   temperature?: number;
   max_completion_tokens?: number;
+}
+
+export interface VisionCompletionChoice {
+  finish_reason?: string | null;
+  message?: {
+    content?: string | null;
+    reasoning?: string | null;
+  };
+}
+
+export interface VisionCompletionUsage {
+  completion_tokens?: number;
+  prompt_tokens?: number;
+  total_tokens?: number;
+  completion_tokens_details?: {
+    reasoning_tokens?: number;
+  } | null;
+}
+
+export interface VisionCompletionResponse {
+  choices?: VisionCompletionChoice[];
+  usage?: VisionCompletionUsage;
 }
 
 export interface VisionCompletionClient {
@@ -37,15 +77,29 @@ export interface VisionCompletionClient {
       create(
         body: VisionCompletionCreateParams,
         options?: { signal?: AbortSignal }
-      ): Promise<{
-        choices?: Array<{
-          message?: {
-            content?: string | null;
-          };
-        }>;
-      }>;
+      ): Promise<VisionCompletionResponse>;
     };
   };
+}
+
+export function isQwenVisionModel(model: string): boolean {
+  const normalized = model.trim().toLowerCase();
+  return normalized.startsWith("qwen/") || normalized.includes("qwen");
+}
+
+function formatCompletionDiagnostics(
+  choice: VisionCompletionChoice | undefined,
+  usage: VisionCompletionUsage | undefined,
+  contentLength: number
+): string {
+  const finishReason = choice?.finish_reason ?? "missing";
+  const completionTokens =
+    typeof usage?.completion_tokens === "number" ? usage.completion_tokens : "n/a";
+  const reasoningTokens =
+    typeof usage?.completion_tokens_details?.reasoning_tokens === "number"
+      ? usage.completion_tokens_details.reasoning_tokens
+      : "n/a";
+  return `finish_reason=${finishReason}, completionTokens=${completionTokens}, reasoningTokens=${reasoningTokens}, contentChars=${contentLength}`;
 }
 
 export class ExploreVisionConfigError extends Error {
@@ -249,52 +303,77 @@ export async function analyzePhotographWithGroqVision(
     }
   });
 
+  const requestBody: VisionCompletionCreateParams = {
+    model: config.model,
+    messages: [
+      {
+        role: "system",
+        content: EXPLORE_PHOTO_SYSTEM_PROMPT,
+      },
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: userPrompt,
+          },
+          {
+            type: "image_url",
+            image_url: {
+              url: payload.optimizedImage.dataUrl,
+              detail: "auto",
+            },
+          },
+        ],
+      },
+    ],
+    response_format: EXPLORE_PHOTO_RESPONSE_FORMAT,
+    ...(isQwenVisionModel(config.model) ? { reasoning_effort: "none" as const } : {}),
+    temperature: 0.3,
+    max_completion_tokens: EXPLORE_VISION_MAX_COMPLETION_TOKENS,
+  };
+
   try {
     const completion = await Promise.race([
-      client.chat.completions.create(
-        {
-          model: config.model,
-          messages: [
-            {
-              role: "system",
-              content: EXPLORE_PHOTO_SYSTEM_PROMPT,
-            },
-            {
-              role: "user",
-              content: [
-                {
-                  type: "text",
-                  text: userPrompt,
-                },
-                {
-                  type: "image_url",
-                  image_url: {
-                    url: payload.optimizedImage.dataUrl,
-                    detail: "auto",
-                  },
-                },
-              ],
-            },
-          ],
-          response_format: { type: "json_object" },
-          temperature: 0.3,
-          max_completion_tokens: EXPLORE_VISION_MAX_COMPLETION_TOKENS,
-        },
-        {
-          signal: timeoutController.signal,
-        }
-      ),
+      client.chat.completions.create(requestBody, {
+        signal: timeoutController.signal,
+      }),
       raceCancellationPromise,
     ]);
 
-    const rawText = completion.choices?.[0]?.message?.content;
-    if (typeof rawText !== "string" || rawText.trim().length === 0) {
+    const primaryChoice = completion.choices?.[0];
+    const rawText = primaryChoice?.message?.content;
+    const contentLength = typeof rawText === "string" ? rawText.length : 0;
+    const diagnostics = formatCompletionDiagnostics(
+      primaryChoice,
+      completion.usage,
+      contentLength
+    );
+
+    if (primaryChoice?.finish_reason === "length") {
       throw new ExploreAiResponseValidationError(
-        "Vision model returned an empty completion content."
+        `Vision model output truncated at max_completion_tokens (${diagnostics}).`
       );
     }
 
-    const categories = parseAndValidateExploreVisionResponse(rawText);
+    if (typeof rawText !== "string" || rawText.trim().length === 0) {
+      throw new ExploreAiResponseValidationError(
+        `Vision model returned an empty completion content (${diagnostics}).`
+      );
+    }
+
+    let categories: ExplorePhotoCategoriesResult;
+    try {
+      categories = parseAndValidateExploreVisionResponse(rawText);
+    } catch (parseError) {
+      if (parseError instanceof ExploreAiResponseValidationError) {
+        throw new ExploreAiResponseValidationError(
+          `${parseError.message} (${diagnostics})`
+        );
+      }
+      throw parseError;
+    }
+
     return {
       model: config.model,
       categories,

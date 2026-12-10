@@ -252,3 +252,90 @@ export function parseAndValidateExploreVisionResponse(
     photographyConcepts,
   };
 }
+
+function createCategoryBlockJsonSchema(): Record<string, unknown> {
+  return {
+    type: "object",
+    additionalProperties: false,
+    required: [
+      "title",
+      "summary",
+      "observations",
+      "technicalExplanation",
+      "concepts",
+      "learningTakeaway",
+      "uncertainties",
+    ],
+    properties: {
+      title: { type: "string" },
+      summary: { type: "string" },
+      observations: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["visibleObservation", "interpretation", "kind", "confidence"],
+          properties: {
+            visibleObservation: { type: "string" },
+            interpretation: { type: "string" },
+            kind: {
+              type: "string",
+              enum: ["visual_observation", "interpretation"],
+            },
+            confidence: {
+              type: "string",
+              enum: ["high", "moderate", "low"],
+            },
+          },
+        },
+      },
+      technicalExplanation: { type: "string" },
+      concepts: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "meaning", "appearanceInPhoto", "whyItMatters"],
+          properties: {
+            name: { type: "string" },
+            meaning: { type: "string" },
+            appearanceInPhoto: { type: "string" },
+            whyItMatters: { type: "string" },
+          },
+        },
+      },
+      learningTakeaway: { type: "string" },
+      uncertainties: {
+        type: "array",
+        items: { type: "string" },
+      },
+    },
+  };
+}
+
+/**
+ * Explicit JSON Schema compatible with Groq Structured Outputs (strict: true).
+ * Mirrors every field and category expected by parseAndValidateExploreVisionResponse().
+ */
+export const EXPLORE_PHOTO_JSON_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  additionalProperties: false,
+  required: [...EXPLORE_CATEGORY_KEYS],
+  properties: {
+    exposureLight: createCategoryBlockJsonSchema(),
+    cameraScience: createCategoryBlockJsonSchema(),
+    composition: createCategoryBlockJsonSchema(),
+    lighting: createCategoryBlockJsonSchema(),
+    colourTone: createCategoryBlockJsonSchema(),
+    photographyConcepts: createCategoryBlockJsonSchema(),
+  },
+};
+
+export const EXPLORE_PHOTO_RESPONSE_FORMAT = {
+  type: "json_schema" as const,
+  json_schema: {
+    name: "explore_photograph_analysis",
+    strict: true,
+    schema: EXPLORE_PHOTO_JSON_SCHEMA,
+  },
+};

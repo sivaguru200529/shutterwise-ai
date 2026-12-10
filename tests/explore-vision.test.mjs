@@ -35,10 +35,15 @@ const { createExploreLimiterState } = await import(
 const {
   createGroqVisionSdkClient,
   EXPLORE_PRIVACY_DISCLOSURE,
+  EXPLORE_VISION_MAX_COMPLETION_TOKENS,
+  isQwenVisionModel,
 } = await import("../src/lib/explore-vision.ts");
-const { parseAndValidateExploreVisionResponse } = await import(
-  "../src/lib/explore-schema.ts"
-);
+const {
+  EXPLORE_CATEGORY_KEYS,
+  EXPLORE_PHOTO_JSON_SCHEMA,
+  EXPLORE_PHOTO_RESPONSE_FORMAT,
+  parseAndValidateExploreVisionResponse,
+} = await import("../src/lib/explore-schema.ts");
 const { DEFAULT_GROQ_MODEL, isGroqConfigured } = await import(
   "../src/lib/groq.ts"
 );
@@ -203,7 +208,18 @@ describe("Explore This Photograph — Milestone 3 Groq Vision Backend (Mocked)",
             callCount++;
             capturedParams = params;
             return {
-              choices: [{ message: { content: createValidMockCategoriesJson() } }],
+              choices: [
+                {
+                  finish_reason: "stop",
+                  message: { content: createValidMockCategoriesJson() },
+                },
+              ],
+              usage: {
+                completion_tokens: 1450,
+                prompt_tokens: 1120,
+                total_tokens: 2570,
+                completion_tokens_details: { reasoning_tokens: 0 },
+              },
             };
           },
         },
@@ -226,12 +242,23 @@ describe("Explore This Photograph — Milestone 3 Groq Vision Backend (Mocked)",
     assert.equal(json.model, "qwen/qwen3.8-27b");
     assert.equal(json.privacyDisclosure, EXPLORE_PRIVACY_DISCLOSURE);
     assert.equal(Object.keys(json.categories).length, 6);
+    for (const key of EXPLORE_CATEGORY_KEYS) {
+      assert.ok(json.categories[key], `Missing category "${key}"`);
+      assert.ok(json.categories[key].observations.length >= 1);
+      assert.ok(json.categories[key].concepts.length >= 1);
+      assert.ok(json.categories[key].uncertainties.length >= 1);
+    }
     assert.equal(json.categories.exposureLight.title, "Exposure & Light");
     assert.equal(json.categories.photographyConcepts.concepts.length, 1);
 
-    // Verify multimodal payload + JSON mode sent in single request
+    // Verify multimodal payload + strict JSON schema + Qwen reasoning settings in 1 request
+    assert.equal(EXPLORE_VISION_MAX_COMPLETION_TOKENS, 4096);
     assert.equal(capturedParams.model, "qwen/qwen3.8-27b");
-    assert.deepEqual(capturedParams.response_format, { type: "json_object" });
+    assert.equal(capturedParams.reasoning_effort, "none");
+    assert.equal(capturedParams.max_completion_tokens, 4096);
+    assert.deepEqual(capturedParams.response_format, EXPLORE_PHOTO_RESPONSE_FORMAT);
+    assert.equal(capturedParams.response_format.type, "json_schema");
+    assert.equal(capturedParams.response_format.json_schema.strict, true);
     assert.equal(capturedParams.messages[0].role, "system");
     assert.equal(capturedParams.messages[1].role, "user");
     assert.equal(capturedParams.messages[1].content[1].type, "image_url");
@@ -488,7 +515,7 @@ describe("Explore This Photograph — Milestone 3 Groq Vision Backend (Mocked)",
     assert.equal(called, 0);
   });
 
-  it("11 & 12. Rejects invalid JSON and schema violations returned by mocked Groq safely (502)", async () => {
+  it("11 & 12. Rejects invalid JSON, truncated completions, empty content, and schema violations safely (502)", async () => {
     const badJsonHandler = createExplorePhotoPostHandler({
       env: TEST_ENV,
       limiterState: createExploreLimiterState(),
@@ -496,7 +523,12 @@ describe("Explore This Photograph — Milestone 3 Groq Vision Backend (Mocked)",
         chat: {
           completions: {
             create: async () => ({
-              choices: [{ message: { content: "Here is my photography review {broken" } }],
+              choices: [
+                {
+                  finish_reason: "stop",
+                  message: { content: "Here is my photography review {broken" },
+                },
+              ],
             }),
           },
         },
@@ -507,9 +539,10 @@ describe("Explore This Photograph — Milestone 3 Groq Vision Backend (Mocked)",
     assert.equal(badJsonRes.status, 502);
     assert.equal((await badJsonRes.json()).code, "INVALID_AI_RESPONSE");
 
-    // Valid JSON missing one required category
+    // Valid JSON missing one required category (or American spelling typo)
     const partialJson = JSON.parse(createValidMockCategoriesJson());
     delete partialJson.colourTone;
+    partialJson.colorTone = makeMockCategory("Color & Tone");
     const missingCatHandler = createExplorePhotoPostHandler({
       env: TEST_ENV,
       limiterState: createExploreLimiterState(),
@@ -517,7 +550,12 @@ describe("Explore This Photograph — Milestone 3 Groq Vision Backend (Mocked)",
         chat: {
           completions: {
             create: async () => ({
-              choices: [{ message: { content: JSON.stringify(partialJson) } }],
+              choices: [
+                {
+                  finish_reason: "stop",
+                  message: { content: JSON.stringify(partialJson) },
+                },
+              ],
             }),
           },
         },
@@ -528,13 +566,204 @@ describe("Explore This Photograph — Milestone 3 Groq Vision Backend (Mocked)",
     assert.equal(missingCatRes.status, 502);
     assert.equal((await missingCatRes.json()).code, "INVALID_AI_RESPONSE");
 
-    // Schema helper directly rejects invalid confidence enum and empty uncertainties
+    // Empty completion content (finish_reason=stop)
+    let emptyCalls = 0;
+    const emptyContentLogs = [];
+    const emptyContentHandler = createExplorePhotoPostHandler({
+      env: TEST_ENV,
+      limiterState: createExploreLimiterState(),
+      logger: {
+        info: () => {},
+        error: (msg) => emptyContentLogs.push(msg),
+      },
+      client: {
+        chat: {
+          completions: {
+            create: async () => {
+              emptyCalls++;
+              return {
+                choices: [{ finish_reason: "stop", message: { content: "   " } }],
+                usage: { completion_tokens: 12 },
+              };
+            },
+          },
+        },
+      },
+    });
+    const emptyContentRes = await emptyContentHandler(makeJsonPostRequest(createValidPayload()));
+    assert.equal(emptyContentRes.status, 502);
+    assert.equal((await emptyContentRes.json()).code, "INVALID_AI_RESPONSE");
+    assert.equal(emptyCalls, 1);
+    assert.match(emptyContentLogs.join("\n"), /finish_reason=stop/);
+
+    // Truncated completion (finish_reason=length) with partial JSON
+    let truncatedCalls = 0;
+    const truncatedLogs = [];
+    const truncatedHandler = createExplorePhotoPostHandler({
+      env: TEST_ENV,
+      limiterState: createExploreLimiterState(),
+      logger: {
+        info: () => {},
+        error: (msg) => truncatedLogs.push(msg),
+      },
+      client: {
+        chat: {
+          completions: {
+            create: async () => {
+              truncatedCalls++;
+              return {
+                choices: [
+                  {
+                    finish_reason: "length",
+                    message: { content: '{"exposureLight":{"title":"Exposure & Light"' },
+                  },
+                ],
+                usage: {
+                  completion_tokens: 4096,
+                  completion_tokens_details: { reasoning_tokens: 0 },
+                },
+              };
+            },
+          },
+        },
+      },
+    });
+    const truncatedRes = await truncatedHandler(makeJsonPostRequest(createValidPayload()));
+    const truncatedBody = await truncatedRes.json();
+    assert.equal(truncatedRes.status, 502);
+    assert.equal(truncatedBody.code, "INVALID_AI_RESPONSE");
+    assert.doesNotMatch(truncatedBody.error, /finish_reason|completionTokens/);
+    assert.equal(truncatedCalls, 1);
+    assert.match(truncatedLogs.join("\n"), /finish_reason=length/);
+    assert.match(truncatedLogs.join("\n"), /completionTokens=4096/);
+
+    // Truncated completion (finish_reason=length) with null content due to reasoning consumption
+    const reasoningExhaustedLogs = [];
+    const reasoningExhaustedHandler = createExplorePhotoPostHandler({
+      env: TEST_ENV,
+      limiterState: createExploreLimiterState(),
+      logger: {
+        info: () => {},
+        error: (msg) => reasoningExhaustedLogs.push(msg),
+      },
+      client: {
+        chat: {
+          completions: {
+            create: async () => ({
+              choices: [
+                {
+                  finish_reason: "length",
+                  message: { content: null, reasoning: "internal draft reasoning" },
+                },
+              ],
+              usage: {
+                completion_tokens: 4096,
+                completion_tokens_details: { reasoning_tokens: 4096 },
+              },
+            }),
+          },
+        },
+      },
+    });
+    const exhaustedRes = await reasoningExhaustedHandler(
+      makeJsonPostRequest(createValidPayload())
+    );
+    assert.equal(exhaustedRes.status, 502);
+    assert.equal((await exhaustedRes.json()).code, "INVALID_AI_RESPONSE");
+    assert.match(reasoningExhaustedLogs.join("\n"), /reasoningTokens=4096/);
+
+    // Schema helper directly rejects invalid enums, empty strings, empty arrays, and non-objects
+    assert.throws(() => parseAndValidateExploreVisionResponse("[]"), /JSON object/);
+    assert.throws(() => parseAndValidateExploreVisionResponse(""), /empty response/);
+
     const badConfidence = JSON.parse(createValidMockCategoriesJson());
     badConfidence.lighting.observations[0].confidence = "certain";
     assert.throws(
       () => parseAndValidateExploreVisionResponse(JSON.stringify(badConfidence)),
       /confidence/
     );
+
+    const badKind = JSON.parse(createValidMockCategoriesJson());
+    badKind.composition.observations[0].kind = "observation";
+    assert.throws(
+      () => parseAndValidateExploreVisionResponse(JSON.stringify(badKind)),
+      /kind/
+    );
+
+    const emptyConcepts = JSON.parse(createValidMockCategoriesJson());
+    emptyConcepts.cameraScience.concepts = [];
+    assert.throws(
+      () => parseAndValidateExploreVisionResponse(JSON.stringify(emptyConcepts)),
+      /concepts/
+    );
+
+    const emptySummary = JSON.parse(createValidMockCategoriesJson());
+    emptySummary.exposureLight.summary = "   ";
+    assert.throws(
+      () => parseAndValidateExploreVisionResponse(JSON.stringify(emptySummary)),
+      /must not be empty/
+    );
+  });
+
+  it("12b. Strict JSON schema enforces all 6 categories, additionalProperties: false, and Qwen reasoning gating", async () => {
+    assert.equal(EXPLORE_PHOTO_JSON_SCHEMA.type, "object");
+    assert.equal(EXPLORE_PHOTO_JSON_SCHEMA.additionalProperties, false);
+    assert.deepEqual(EXPLORE_PHOTO_JSON_SCHEMA.required, [...EXPLORE_CATEGORY_KEYS]);
+
+    for (const key of EXPLORE_CATEGORY_KEYS) {
+      const catSchema = EXPLORE_PHOTO_JSON_SCHEMA.properties[key];
+      assert.equal(catSchema.type, "object");
+      assert.equal(catSchema.additionalProperties, false);
+      assert.deepEqual(catSchema.required, [
+        "title",
+        "summary",
+        "observations",
+        "technicalExplanation",
+        "concepts",
+        "learningTakeaway",
+        "uncertainties",
+      ]);
+      assert.equal(catSchema.properties.observations.items.additionalProperties, false);
+      assert.deepEqual(catSchema.properties.observations.items.properties.kind.enum, [
+        "visual_observation",
+        "interpretation",
+      ]);
+      assert.deepEqual(catSchema.properties.observations.items.properties.confidence.enum, [
+        "high",
+        "moderate",
+        "low",
+      ]);
+      assert.equal(catSchema.properties.concepts.items.additionalProperties, false);
+    }
+
+    assert.equal(isQwenVisionModel("qwen/qwen3.8-27b"), true);
+    assert.equal(isQwenVisionModel("meta-llama/llama-4-scout-17b-16e-instruct"), false);
+
+    let nonQwenParams = null;
+    const nonQwenHandler = createExplorePhotoPostHandler({
+      env: {
+        GROQ_API_KEY: TEST_ENV.GROQ_API_KEY,
+        GROQ_VISION_MODEL: "meta-llama/llama-4-scout-17b-16e-instruct",
+      },
+      limiterState: createExploreLimiterState(),
+      client: {
+        chat: {
+          completions: {
+            create: async (params) => {
+              nonQwenParams = params;
+              return {
+                choices: [{ finish_reason: "stop", message: { content: createValidMockCategoriesJson() } }],
+              };
+            },
+          },
+        },
+      },
+    });
+
+    const nonQwenRes = await nonQwenHandler(makeJsonPostRequest(createValidPayload()));
+    assert.equal(nonQwenRes.status, 200);
+    assert.equal("reasoning_effort" in nonQwenParams, false);
+    assert.deepEqual(nonQwenParams.response_format, EXPLORE_PHOTO_RESPONSE_FORMAT);
   });
 
   it("13, 14, 15, 16 & 18. Handles 429, 401/403, 5xx, timeout cleanly with ZERO automatic retries", async () => {
